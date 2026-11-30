@@ -1,0 +1,10 @@
+menu "Watcher Lab"
+    choice LAB_PLATFORM
+        prompt "Target platform"
+        default LAB_PLATFORM_HW
+        config LAB_PLATFORM_HW
+            bool "SenseCAP Watcher hardware"
+        config LAB_PLATFORM_QEMU
+            bool "Espressif QEMU (no peripherals)"
+    endchoice
+endmenu

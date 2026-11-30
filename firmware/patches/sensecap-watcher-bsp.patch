@@ -1,0 +1,62 @@
+diff --git a/components/sensecap-watcher/include/sensecap-watcher.h b/components/sensecap-watcher/include/sensecap-watcher.h
+index c4bb621..090697a 100644
+--- a/components/sensecap-watcher/include/sensecap-watcher.h
++++ b/components/sensecap-watcher/include/sensecap-watcher.h
+@@ -130,7 +130,9 @@
+ /* Settings */
+ #define DRV_LCD_H_RES             (412)
+ #define DRV_LCD_V_RES             (412)
++#ifndef DRV_LCD_PIXEL_CLK_HZ  // watcher-lab: overridable for the 80 MHz QSPI experiment (2026-11-19)
+ #define DRV_LCD_PIXEL_CLK_HZ      (40 * 1000 * 1000)
++#endif
+ #define DRV_LCD_CMD_BITS          (32)
+ #define DRV_LCD_PARAM_BITS        (8)
+ #define DRV_LCD_RGB_ELEMENT_ORDER (LCD_RGB_ELEMENT_ORDER_RGB)
+@@ -333,6 +335,10 @@ esp_codec_dev_handle_t bsp_audio_codec_speaker_init(void);
+ esp_codec_dev_handle_t bsp_audio_codec_microphone_init(void);
+ esp_err_t bsp_i2s_read(void *audio_buffer, size_t len, size_t *bytes_read, uint32_t timeout_ms);
+ esp_err_t bsp_i2s_write(void *audio_buffer, size_t len, size_t *bytes_written, uint32_t timeout_ms);
++// watcher-lab patch: the I2S channels, so a test can timestamp DMA blocks (audio.loopback).
++esp_err_t bsp_audio_get_i2s_channels(i2s_chan_handle_t *tx, i2s_chan_handle_t *rx);
++// watcher-lab patch: the LCD's panel IO, so a demo can track its own transfers (toy.plasma).
++esp_lcd_panel_io_handle_t bsp_lcd_get_panel_io(void);
+ esp_err_t bsp_codec_set_fs(uint32_t rate, uint32_t bits_cfg, i2s_slot_mode_t ch);
+ esp_err_t bsp_codec_volume_set(int volume, int *volume_set);
+ esp_err_t bsp_codec_mute_set(bool enable);
+diff --git a/components/sensecap-watcher/sensecap-watcher.c b/components/sensecap-watcher/sensecap-watcher.c
+index c07f560..2f83e78 100644
+--- a/components/sensecap-watcher/sensecap-watcher.c
++++ b/components/sensecap-watcher/sensecap-watcher.c
+@@ -920,6 +920,14 @@ esp_err_t bsp_audio_init(const i2s_std_config_t *i2s_config)
+     i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(BSP_AUDIO_I2S_NUM, I2S_ROLE_MASTER);
+     chan_cfg.auto_clear = true; // Auto clear the legacy data in the DMA buffer
+     chan_cfg.intr_priority = 4;
++    // watcher-lab patch: DMA ring size per direction. ESP-IDF's default (6 x 240 frames = 90 ms at 16 kHz) made
++    // audio written by software wait ~75 ms before playing. Override from the build: BSP_I2S_DMA_DESC_NUM/FRAME_NUM.
++#ifdef BSP_I2S_DMA_DESC_NUM
++    chan_cfg.dma_desc_num = BSP_I2S_DMA_DESC_NUM;
++#endif
++#ifdef BSP_I2S_DMA_FRAME_NUM
++    chan_cfg.dma_frame_num = BSP_I2S_DMA_FRAME_NUM;
++#endif
+     BSP_ERROR_CHECK_RETURN_ERR(i2s_new_channel(&chan_cfg, &i2s_tx_chan, &i2s_rx_chan));
+ 
+     /* Setup I2S channels */
+@@ -1092,6 +1100,17 @@ esp_err_t bsp_i2s_read(void *audio_buffer, size_t len, size_t *bytes_read, uint3
+     return ret;
+ }
+ 
++// watcher-lab patch (see bsp_lcd_get_panel_io in the header).
++esp_lcd_panel_io_handle_t bsp_lcd_get_panel_io(void) { return panel_io_handle; }
++
++// watcher-lab patch (see bsp_audio_get_i2s_channels in the header).
++esp_err_t bsp_audio_get_i2s_channels(i2s_chan_handle_t *tx, i2s_chan_handle_t *rx)
++{
++    *tx = i2s_tx_chan;
++    *rx = i2s_rx_chan;
++    return (i2s_tx_chan && i2s_rx_chan) ? ESP_OK : ESP_ERR_INVALID_STATE;
++}
++
+ esp_err_t bsp_i2s_write(void *audio_buffer, size_t len, size_t *bytes_written, uint32_t timeout_ms)
+ {
+     esp_err_t ret = ESP_OK;

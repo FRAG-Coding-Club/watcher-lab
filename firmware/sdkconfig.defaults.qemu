@@ -1,0 +1,12 @@
+# Overrides for the Espressif QEMU build: QEMU only accepts up to 16 MB of flash
+# and does not emulate the Watcher's octal PSRAM or any of its peripherals.
+CONFIG_LAB_PLATFORM_QEMU=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+# QEMU emulates quad-SPI PSRAM (not the Watcher's octal PSRAM). Quad mode lets PSRAM-hungry
+# code like WakeNet run under emulation.
+CONFIG_SPIRAM_MODE_QUAD=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+# QEMU: keep DIO flash (the hardware build uses QIO)
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+# The hardware table adds "doomwad" at 16 MB, past QEMU's flash: use the same table without it.
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_qemu.csv"

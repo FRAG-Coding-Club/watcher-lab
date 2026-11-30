@@ -1,0 +1,94 @@
+# Watcher Lab, real hardware (merged with sdkconfig.defaults.qemu for the QEMU build)
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHSIZE_32MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+# Benchmarks deliberately saturate both cores
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=n
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
+CONFIG_ESP_INT_WDT_TIMEOUT_MS=10000
+# PSRAM (from Seeed's examples)
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=1024
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=262144
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# LVGL (from Seeed's examples)
+CONFIG_LV_COLOR_16_SWAP=y
+CONFIG_LV_MEM_CUSTOM=y
+CONFIG_LV_MEM_BUF_MAX_NUM=32
+CONFIG_LV_FONT_MONTSERRAT_14=y
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_28=y
+CONFIG_LV_FONT_MONTSERRAT_48=y
+# Bluetooth LE scanning
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=y
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=n
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=n
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=5744
+CONFIG_LWIP_TCP_WND_DEFAULT=5744
+# Keep esp_codec_dev on the legacy I2C driver, like the rest of Seeed BSP (see main/idf_component.yml)
+CONFIG_CODEC_I2C_BACKWARD_COMPATIBLE=y
+# Wake-word models packed into the "model" partition (compared by wake.word / wake.eval)
+CONFIG_SR_WN_WN9_HIESP=y
+CONFIG_SR_WN_WN10_HIESP=y
+CONFIG_SR_WN_WN9_JARVIS_TTS=y
+CONFIG_SR_WN_WN9_COMPUTER_TTS=y
+CONFIG_SR_WN_WN9_HEYWILLOW_TTS=y
+# The on-device UI reads the knob and button itself (main/lab_ui_port.c), so the BSP must not
+# also register them as an LVGL encoder. Touch stays an LVGL pointer.
+CONFIG_LVGL_INPUT_DEVICE_USE_KNOB=n
+CONFIG_LVGL_INPUT_DEVICE_USE_TP=y
+# LCD: send each flush in 1/16-screen SPI chunks, like Seeed's factory firmware. With 1 (the BSP default),
+# a full-screen flush from the PSRAM draw buffer needs a ~339 KB internal DMA bounce buffer, which fails
+# on hardware: "spi_master: Failed to allocate priv TX buffer" (measured 2026-11-19).
+CONFIG_BSP_LCD_SPI_DMA_SIZE_DIV=16
+# ---------------------------------------------------------------- performance + internal RAM (2026-11-19)
+# Measured: 342 KB of shared internal SRAM, 247 KB used statically, ~68 KB free after boot, and Wi-Fi
+# couldn't start late in a test run. These settings move what can go to PSRAM and stop copying code into RAM.
+# Speed: -O2 (the default was -Og, the debug level) and QIO flash (Seeed's factory firmware uses QIO).
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+# Allow static buffers in PSRAM (EXT_RAM_BSS_ATTR): the UI state (43 KB) and the WLP line buffer (8 KB).
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
+# Wi-Fi: 6 static RX + 6 static TX buffers instead of 16 + 16 (~1.6 KB each of internal RAM while Wi-Fi is up).
+# TX must stay static with PSRAM enabled (Wi-Fi DMA needs internal RAM); the 32 "cache" TX buffers are in PSRAM.
+# The walkie-talkie needs ~32 KB/s of audio, not peak throughput.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=6
+CONFIG_ESP_WIFI_RX_BA_WIN=6
+CONFIG_ESP_WIFI_IRAM_OPT=n
+CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+CONFIG_LWIP_IRAM_OPTIMIZATION=n
+# NimBLE host allocations in PSRAM (the controller's own memory stays internal).
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+# LVGL: redraw every 15 ms (~66 fps ceiling) instead of 30 ms (33 fps); read touch every 15 ms.
+CONFIG_LV_DISP_DEF_REFR_PERIOD=15
+CONFIG_LV_INDEV_DEF_READ_PERIOD=15
+# LVGL's own allocations: PSRAM first (CMakeLists.txt defines LV_MEM_CUSTOM_ALLOC/REALLOC). Without this,
+# every LVGL object (<1 KB each) lands in internal RAM because of SPIRAM_MALLOC_ALWAYSINTERNAL=1024.
+CONFIG_LV_MEM_CUSTOM_INCLUDE="esp_heap_caps.h"
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+# Internal RAM (2026-11-19): move code out of internal RAM where it costs no measurable speed.
+# BLE controller (~20 KB) runs from flash: BLE is only used for scans and is shut down afterwards.
+CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
+# Nothing here is an SPI slave.
+CONFIG_SPI_SLAVE_ISR_IN_IRAM=n
+# Ring buffers from flash (rarely used here). FreeRTOS stays in IRAM: from flash it saved ~10 KB but Hey Rock
+# inference looked ~4% slower (median 2.61 vs 2.51 ms, 6 runs each). Not cleanly measured: the device's UI was
+# busy during the flash-side runs. Kept in IRAM to be safe.
+CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
+
+# Data cache: 64-byte lines instead of 32 (same 32 KB). PSRAM is streamed (camera frames, Camera FX buffers): measured
+# 2026-11-20, PSRAM memcpy 21.5 -> 30.2 MB/s, memset 33 -> 46 MB/s, JPEG decode -4 ms, Camera FX effects -4 ms. DOOM,
+# plasma, particles, LCD unchanged. A 64 KB cache added nothing on top and costs 32 KB of internal RAM.
+CONFIG_ESP32S3_DATA_CACHE_32KB=y
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y

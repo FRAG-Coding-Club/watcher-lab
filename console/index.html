@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watcher Lab</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span>Watcher Lab</div>
+    <div class="conn">
+      <select id="connMode" aria-label="Connection">
+        <option value="bridge">Bridge (sim / QEMU / serial)</option>
+        <option value="serial">Web Serial (real Watcher, Chrome)</option>
+      </select>
+      <input id="bridgeUrl" aria-label="Bridge URL" spellcheck="false">
+      <button id="connectBtn" class="btn primary">Connect</button>
+      <select id="baudSel" aria-label="Link speed" title="Serial link speed. Higher = faster camera frames. 2 Mbaud is unverified for long streams." disabled>
+        <option value="115200">115.2 kbaud</option>
+        <option value="921600">921.6 kbaud</option>
+        <option value="2000000">2 Mbaud</option>
+      </select>
+      <span id="connStatus" class="muted">not connected</span>
+    </div>
+  </header>
+
+  <div id="platformBanner" class="banner hidden"></div>
+
+  <main class="layout">
+    <aside class="panel catalog">
+      <div class="panel-head">
+        <h2>Tests</h2>
+        <button id="runAllBtn" class="btn small" disabled title="Run every available bench/check test">Run all</button>
+      </div>
+      <div id="deviceCard" class="device muted">No device</div>
+      <div id="catalog"></div>
+    </aside>
+
+    <section class="panel stage">
+      <div class="panel-head">
+        <div>
+          <h2 id="stageTitle">Select a test</h2>
+          <p id="stageDesc" class="muted"></p>
+        </div>
+        <div class="actions">
+          <div id="argsForm" class="args"></div>
+          <button id="runBtn" class="btn primary" disabled>Run</button>
+          <button id="stopBtn" class="btn" disabled>Stop</button>
+        </div>
+      </div>
+      <div class="progress"><div id="progressBar"></div><span id="progressMsg"></span></div>
+      <div id="viz" class="viz">
+        <div class="empty muted">Live output appears here: camera frames with detections, audio spectra, touch traces, knob input, frame rates.</div>
+      </div>
+      <div id="metrics" class="metrics"></div>
+    </section>
+
+    <section class="panel results">
+      <div class="panel-head">
+        <h2>Results</h2>
+        <div class="actions">
+          <button id="exportJson" class="btn small">Export JSON</button>
+          <button id="exportMd" class="btn small">Export Markdown</button>
+          <button id="clearResults" class="btn small">Clear</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Time</th><th>Test</th><th>Status</th><th>Source</th><th>Metrics</th></tr></thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </section>
+
+    <section class="panel log">
+      <div class="panel-head"><h2>Device log</h2><button id="clearLog" class="btn small">Clear</button></div>
+      <pre id="log"></pre>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

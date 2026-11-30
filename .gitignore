@@ -1,0 +1,47 @@
+# Private: never commit or share
+# Device backups (nvsfactory holds the device's identity and keys)
+backups/
+*nvsfactory*.bin
+flash_low16MB*.bin
+full_flash*.bin
+# Voice recordings are personal biometric data
+training/recordings/*
+!training/recordings/.gitignore
+training/heldout/
+training/samples/
+*.wav
+*.m4a
+*.mp3
+*.flac
+# Test reports can hold nearby Wi-Fi names, MAC addresses and local paths
+reports/
+# A wake-word model trained on one person's voice, with non-commercial data. Train your own (training/README.md).
+firmware/models/hey_rock.*
+firmware/main/hey_rock_model.h
+# Keys
+.env*
+*.pem
+*.key
+
+# Not ours to redistribute (sources are in himax/face-fw/README.md, himax/RESULTS.md and README.md)
+himax/models/
+himax/face-fw/*.tflite
+himax/face-fw/*.img
+*.wad
+*.WAD
+
+# Generated
+corpus/
+docs/themes/
+emulator/build/
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+# Has absolute local paths; the component manager writes a new one
+firmware/dependencies.lock
+.venv/
+__pycache__/
+*.pyc
+*.log
+.DS_Store

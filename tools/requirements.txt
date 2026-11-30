@@ -1,0 +1,4 @@
+# Python 3.11, in tools/.venv (see README.md). esptool comes with ESP-IDF.
+aiohttp==3.14.5
+pillow==13.0.0
+pyserial==3.5

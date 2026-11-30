@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watcher Emulator</title>
+<style>
+  :root { --bg: #0a0d12; --panel: #121821; --line: #243041; --text: #e6edf5; --muted: #8a99ad; --accent: #3ba7ff; --warn: #ffb547; --sim: #d36bff; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; align-content: center; background: radial-gradient(circle at 40% 30%, #18212d, var(--bg) 65%); color: var(--text); font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", sans-serif; display: flex; gap: 40px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 24px 16px; }
+  /* Geometry measured from Seeed's front photo; 1 SVG unit = 1 mm, origin = screen centre.
+     Scale: the 1.45" panel's 36.8 mm active area = the 412 px canvas, so 11.196 px/mm. */
+  .stage { position: relative; flex: none; }
+  .device { position: absolute; left: 0; top: 0; width: 739px; height: 801px; transform-origin: 0 0; }
+  .device svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  canvas#screen { position: absolute; left: 163.5px; top: 219.4px; width: 412px; height: 412px; border-radius: 50%; touch-action: none; cursor: pointer; }
+  #wheel { cursor: pointer; transition: transform .08s; transform-origin: 18.7px -29.1px; }
+  #wheel:hover circle:first-child { stroke: #6a7a8a; }
+  #wheel.down { filter: brightness(.65); transform: translate(-.6px, .6px); }
+  .knob-pad { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .knob-pad button { min-width: 64px; }
+  .side { max-width: 380px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-top: 14px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input, select, button { font: inherit; color: var(--text); background: #18202b; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; }
+  #status { font-size: 13px; }
+  .note { color: var(--warn); font-size: 13px; }
+  .note.sim { color: var(--sim); }
+  kbd { background: #1c2430; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+  table { border-collapse: collapse; font-size: 13px; }
+  td { padding: 3px 10px 3px 0; vertical-align: top; }
+</style>
+</head>
+<body>
+  <div class="stage" id="stage">
+  <div class="device" id="device">
+    <svg viewBox="-33 -38 66 71.55" aria-hidden="true">
+      <defs>
+        <radialGradient id="shell" cx="35%" cy="25%" r="85%">
+          <stop offset="0" stop-color="#fbfbf9"/><stop offset=".6" stop-color="#ecece8"/><stop offset="1" stop-color="#d4d5d0"/>
+        </radialGradient>
+        <radialGradient id="glass" cx="38%" cy="30%" r="75%">
+          <stop offset="0" stop-color="#16191e"/><stop offset=".55" stop-color="#07080a"/><stop offset="1" stop-color="#030304"/>
+        </radialGradient>
+        <radialGradient id="lens" cx="40%" cy="35%" r="60%">
+          <stop offset="0" stop-color="#4a5a7a"/><stop offset=".35" stop-color="#131a26"/><stop offset="1" stop-color="#020203"/>
+        </radialGradient>
+        <filter id="drop" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="2.2" stdDeviation="2.4" flood-color="#000" flood-opacity=".55"/></filter>
+      </defs>
+      <!-- Knob (black knurled wheel) sits partly behind the shell at the top-right. -->
+      <g id="wheel" filter="url(#drop)"><title>Knob: scroll to turn, click to press, hold for back</title>
+        <circle cx="18.7" cy="-29.1" r="8.8" fill="#1d1d1d" stroke="#4a4a4a" stroke-width="1.1" stroke-dasharray=".85 .68"/>
+        <circle cx="18.7" cy="-29.1" r="9.3" fill="none" stroke="#6a6d70" stroke-width=".18" opacity=".7"/>
+        <circle cx="18.7" cy="-29.1" r="6.2" fill="#262626"/>
+        <circle cx="16.8" cy="-31" r="2.6" fill="#ffffff" opacity=".06"/>
+      </g>
+      <!-- Shell outline: circle R 32.6 round the screen + squared top-left corner (top edge 37.4 mm up). -->
+      <path filter="url(#drop)" fill="url(#shell)" stroke="#c9cac5" stroke-width=".25"
+        d="M -32.6 -30.8 Q -32.6 -37.4 -26 -37.4 L 6 -37.4 C 16 -37.4 20.47 -26.31 24.97 -20.95 A 32.6 32.6 0 1 1 -32.6 0 Z"/>
+      <!-- Raised ring where the glass sits -->
+      <circle cx="0" cy="0" r="26.2" fill="#e2e3de"/>
+      <circle cx="0" cy="0" r="25.15" fill="url(#glass)"/>
+      <circle cx="0" cy="0" r="25.15" fill="none" stroke="#2b2f36" stroke-width=".25"/>
+      <!-- Camera (OV5647 behind a lens window) -->
+      <circle cx="-24.1" cy="-29.4" r="4.9" fill="#d6d7d2"/>
+      <circle cx="-24.1" cy="-29.4" r="3.6" fill="#0b0d10"/>
+      <circle cx="-24.1" cy="-29.4" r="2.2" fill="url(#lens)"/>
+      <circle cx="-24.8" cy="-30.2" r=".55" fill="#fff" opacity=".55"/>
+      <!-- RGB LED window -->
+      <circle id="led" cx="-14.4" cy="-32.5" r="1.9" fill="#d9dbd6" stroke="#c4c6c0" stroke-width=".3"/>
+      <!-- Microphone slot -->
+      <rect x="-10.6" y="-33.4" width="10" height="2.6" rx="1.3" fill="#2a2d31"/>
+      <g fill="#5a5f66"><circle cx="-8.4" cy="-32.1" r=".35"/><circle cx="-5.6" cy="-32.1" r=".35"/><circle cx="-2.8" cy="-32.1" r=".35"/></g>
+    </svg>
+    <canvas id="screen" width="412" height="412" aria-label="Watcher screen"></canvas>
+  </div>
+  </div>
+
+  <div class="side">
+    <h1>Watcher Lab emulator</h1>
+    <div class="muted">The real on-device UI: the firmware's LVGL code, compiled to WebAssembly with the hardware build's LVGL settings (412×412, 16-bit colour, same fonts). The white W1-B body is drawn to scale (65 × 69 mm) from Seeed's product photos.</div>
+
+    <div class="card">
+      <div class="row">
+        <input id="url" size="26" spellcheck="false" aria-label="Bridge WebSocket URL">
+        <button id="connect" class="primary">Connect</button>
+      </div>
+      <div id="status" class="muted" style="margin-top:6px">not connected</div>
+      <div id="platformNote" class="note" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card">
+      <table>
+        <tr><td>Turn knob</td><td>scroll over the black knob (top right), or <kbd>↑</kbd> <kbd>↓</kbd></td></tr>
+        <tr><td>Press knob</td><td>click the knob, or <kbd>Enter</kbd> / <kbd>Space</kbd></td></tr>
+        <tr><td>Long press (back)</td><td>hold the knob ~1 s, or <kbd>Esc</kbd></td></tr>
+        <tr><td>Touch</td><td>click / drag on the screen; swipe right = back</td></tr>
+      </table>
+      <div class="knob-pad" aria-label="Knob controls">
+        <button data-key="2" title="Turn the knob one detent left (↑)">⟲ Turn</button>
+        <button data-key="3" title="Short press (Enter)">● Press</button>
+        <button data-key="1" title="Turn the knob one detent right (↓)">Turn ⟳</button>
+        <button data-key="4" title="Long press = back (Esc)">Hold (back)</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="muted">Theme <select id="theme"></select></label>
+        <label class="muted">Size <select id="zoom">
+          <option value="fit">Fit window</option>
+          <option value="actual">About actual size</option>
+          <option value="pixel">Screen pixel-exact (412 px)</option>
+        </select></label>
+      </div>
+      <div id="themeBlurb" class="muted" style="font-size:13px;margin-top:6px"></div>
+    </div>
+
+    <div class="card muted" style="font-size:13px">
+      What this shows truthfully: layout, fonts, colours, navigation, and how results and live data look.
+      What it doesn't: speed. It renders at your computer's pace, not the ESP32-S3's. Device speed comes from the hardware tests.
+    </div>
+  </div>
+
+<script src="watcher_emu.js"></script>
+<script src="emu.js"></script>
+</body>
+</html>

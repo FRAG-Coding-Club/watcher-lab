@@ -1,0 +1,11 @@
+# QEMU build only (sdkconfig.defaults.qemu): partitions.csv without "doomwad", which sits above QEMU's 16 MB of flash.
+# Watcher Lab partition table.
+# nvsfactory MUST stay at 0x9000: it holds the device EUI and SenseCraft credentials.
+# The lab never opens it. The lab's own NVS sits far away from the stock firmware's NVS.
+# Name,      Type, SubType, Offset,   Size
+nvsfactory,  data, nvs,     0x9000,   0x32000
+factory,     app,  factory, 0x110000, 6M
+labdata,     data, 0x40,    ,         2M
+nvs,         data, nvs,     ,         512K
+# esp-sr wake-word models, packed and flashed by the esp-sr build step (srmodels.bin)
+model,       data, spiffs,  ,         4M

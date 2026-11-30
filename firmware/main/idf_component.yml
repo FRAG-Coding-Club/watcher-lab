@@ -1,0 +1,23 @@
+dependencies:
+  idf: ">=5.3"
+  espressif/esp-dsp: ">=1.4.0"
+  # Wake word (WakeNet). 2.x needs ESP-IDF >= 5.3 via esp-dl.
+  espressif/esp-sr: "~2.6.2"
+  # Custom wake word (microWakeWord): TFLite Micro + the feature front end it was trained with.
+  espressif/esp-tflite-micro: "~1.4.3"
+  esphome/esp-micro-speech-features: "~1.2.3"
+  sensecap-watcher:
+    override_path: "../../../SenseCAP-Watcher-Firmware/components/sensecap-watcher"
+  esp_jpeg_simd:
+    override_path: "../../../SenseCAP-Watcher-Firmware/components/esp_jpeg_simd"
+  # Replace Seeed's rlottie (unused; its unquoted linker flag breaks paths with spaces).
+  rlottie:
+    override_path: "../components/rlottie"
+  # Seeed's BSP pins esp_codec_dev 1.2.0, which on ESP-IDF >= 5.3 switches to the new I2C
+  # driver while the BSP uses the legacy one; IDF then aborts at boot ("CONFLICT! driver_ng").
+  # 1.5.11 (vendored, unmodified) has CODEC_I2C_BACKWARD_COMPATIBLE, enabled in sdkconfig.defaults.
+  espressif/esp_codec_dev:
+    override_path: "../components/esp_codec_dev"
+  # Seeed's sscma_client + PR #70 (SPI DMA/queue fixes) for large face-mode replies; see the component's WATCHER_LAB.md.
+  sscma_client:
+    override_path: "../components/sscma_client"

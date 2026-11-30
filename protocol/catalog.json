@@ -1,0 +1,808 @@
+{
+  "_comment": "Single source of truth for the test list. Embedded into the firmware at build time and loaded by the simulator. 'needs' lists hardware features; a platform that lacks one marks the test unavailable.",
+  "features": {
+    "lcd": "1.45in 412x412 SPD2010 QSPI display",
+    "touch": "SPD2010 touch controller (I2C1)",
+    "knob": "Rotary encoder + push button",
+    "led": "RGB LED (GPIO40)",
+    "speaker": "ES8311 codec + 1 W speaker",
+    "mic": "ES7243 ADC + microphone",
+    "sd": "microSD card inserted",
+    "wifi": "2.4 GHz Wi-Fi radio",
+    "ble": "Bluetooth LE radio",
+    "himax": "HX6538 AI co-processor with stock SSCMA firmware",
+    "i2c": "General I2C bus with IO expander",
+    "battery": "Battery and charger sense",
+    "psram": "8 MB octal PSRAM",
+    "sr_isa": "ESP32-S3 instructions esp-sr's kernels use (Espressif QEMU lacks the FPU op recip0.s)"
+  },
+  "tests": [
+    {
+      "id": "sys.info",
+      "group": "system",
+      "title": "Chip & firmware info",
+      "kind": "check",
+      "needs": [],
+      "desc": "Chip model, revision, cores, flash/PSRAM size, IDF version, reset reason, MAC."
+    },
+    {
+      "id": "home.sense",
+      "group": "system",
+      "title": "Home sensing stats",
+      "kind": "check",
+      "needs": [],
+      "desc": "What background sensing on the home screen (face recognition + Hey Rock, on USB power) has done since boot: sessions, time, face frame rate, faces seen and recognised, wake words heard, dropped mic blocks, wake-word Invoke time, task stack and internal RAM low-water marks."
+    },
+    {
+      "id": "sys.memory",
+      "group": "system",
+      "title": "Heap census",
+      "kind": "bench",
+      "needs": [],
+      "desc": "Free and largest-free-block for internal SRAM, DMA-capable RAM and PSRAM."
+    },
+    {
+      "id": "sys.tasks",
+      "group": "system",
+      "title": "Task stacks",
+      "kind": "check",
+      "needs": [],
+      "desc": "Every FreeRTOS task with its stack size, the least stack it has had free, and whether the stack is in internal RAM or PSRAM."
+    },
+    {
+      "id": "cpu.int",
+      "group": "cpu",
+      "title": "Integer workload",
+      "kind": "bench",
+      "needs": [],
+      "desc": "CRC32 + insertion sort + integer matrix multiply loop, run on each core separately and both at once.",
+      "args": {
+        "seconds": {
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 10
+        }
+      }
+    },
+    {
+      "id": "cpu.float",
+      "group": "cpu",
+      "title": "Single-precision FPU",
+      "kind": "bench",
+      "needs": [],
+      "desc": "Fused multiply-add loop in float32; reports MFLOPS per core.",
+      "args": {
+        "seconds": {
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 10
+        }
+      }
+    },
+    {
+      "id": "cpu.dsp",
+      "group": "cpu",
+      "title": "SIMD (esp-dsp) vs plain C",
+      "kind": "bench",
+      "needs": [],
+      "desc": "1024-point float FFT and int16 dot product, esp-dsp optimized vs ANSI C reference; reports speedup."
+    },
+    {
+      "id": "rtos.latency",
+      "group": "cpu",
+      "title": "Task switch latency",
+      "kind": "bench",
+      "needs": [],
+      "desc": "Round-trip task notification ping-pong, same core and cross-core; reports median and p99 microseconds."
+    },
+    {
+      "id": "mem.bw",
+      "group": "memory",
+      "title": "Memory bandwidth",
+      "kind": "bench",
+      "needs": [],
+      "desc": "memcpy and memset throughput for internal SRAM and PSRAM (if present), 64 KB blocks."
+    },
+    {
+      "id": "flash.read",
+      "group": "memory",
+      "title": "Flash read speed",
+      "kind": "bench",
+      "needs": [],
+      "desc": "Sequential esp_partition_read throughput from the lab data partition."
+    },
+    {
+      "id": "nvs.rw",
+      "group": "memory",
+      "title": "NVS read/write",
+      "kind": "bench",
+      "needs": [],
+      "desc": "Write/commit/read ops per second on the lab's own NVS partition (never touches nvsfactory)."
+    },
+    {
+      "id": "crypto.hw",
+      "group": "cpu",
+      "title": "Crypto accelerators",
+      "kind": "bench",
+      "needs": [],
+      "desc": "SHA-256 and AES-128-CBC throughput through mbedTLS (hardware accelerated)."
+    },
+    {
+      "id": "io.i2c_scan",
+      "group": "io",
+      "title": "I2C bus scan",
+      "kind": "check",
+      "needs": [
+        "i2c"
+      ],
+      "desc": "Scan both I2C buses and match addresses against expected parts (IO expander, ES8311, ES7243, touch, RTC)."
+    },
+    {
+      "id": "power.battery",
+      "group": "io",
+      "title": "Battery & charger",
+      "kind": "check",
+      "needs": [
+        "battery"
+      ],
+      "desc": "Battery presence, voltage and percentage, charging and VBUS state."
+    },
+    {
+      "id": "power.bench",
+      "group": "io",
+      "title": "Battery bench",
+      "kind": "stream",
+      "needs": [
+        "battery"
+      ],
+      "args": {
+        "action": {
+          "type": "choice",
+          "choices": [
+            "report",
+            "run"
+          ],
+          "default": "report"
+        },
+        "start": {
+          "type": "choice",
+          "choices": [
+            "when_full",
+            "now",
+            "now_on_usb"
+          ],
+          "default": "when_full"
+        },
+        "interval_s": {
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 60
+        },
+        "floor_mv": {
+          "type": "int",
+          "default": 3300,
+          "min": 0,
+          "max": 4000
+        }
+      },
+      "desc": "Charges until the charger's STDBY pin says done at 4.15 V or more (held 60 s), waits for you to unplug USB, then drains on battery with face recognition + Hey Rock running and the screen on, logging the voltage to flash every interval_s until floor_mv (then powers off; 0 = until the power cuts). Opens on 'report' (the last run's results), so opening it never erases a log: turn the knob to 'run' and press to start a new one, which erases the old log. Stopping it (a dial press) keeps the log. Report: a table of voltage against runtime left at that load, next to Seeed's percent formula. start=now skips the full check; now_on_usb is for testing the logging only."
+    },
+    {
+      "id": "led.rgb",
+      "group": "io",
+      "title": "RGB LED sweep",
+      "kind": "demo",
+      "needs": [
+        "led"
+      ],
+      "desc": "Smooth hue rotation, then red/green/blue/white steps for a visual check."
+    },
+    {
+      "id": "knob.input",
+      "group": "io",
+      "title": "Knob & button",
+      "kind": "stream",
+      "needs": [
+        "knob"
+      ],
+      "desc": "Streams rotation steps and button presses with timestamps; reports event rate."
+    },
+    {
+      "id": "lcd.fill",
+      "group": "display",
+      "title": "Raw fill rate",
+      "kind": "bench",
+      "needs": [
+        "lcd"
+      ],
+      "desc": "RGB565 pushes through esp_lcd, no LVGL: full screen or a centred square of 'size' px. Reports frames per second and MB/s over QSPI (the panel/bus ceiling for that update size).",
+      "args": {
+        "size": {
+          "type": "int",
+          "default": 412,
+          "min": 40,
+          "max": 412
+        }
+      }
+    },
+    {
+      "id": "lcd.partial",
+      "group": "display",
+      "title": "LVGL partial-update rate",
+      "kind": "bench",
+      "needs": [
+        "lcd"
+      ],
+      "desc": "Animates a 'size' px square across the screen through LVGL and counts real refreshes (LVGL monitor). Reports fps, render+flush time per frame and pixels per frame: what a small changing area can actually reach.",
+      "args": {
+        "size": {
+          "type": "int",
+          "default": 80,
+          "min": 20,
+          "max": 412
+        },
+        "seconds": {
+          "type": "int",
+          "default": 5,
+          "min": 2,
+          "max": 30
+        }
+      }
+    },
+    {
+      "id": "lcd.showcase",
+      "group": "display",
+      "title": "LVGL showcase",
+      "kind": "demo",
+      "needs": [
+        "lcd",
+        "knob"
+      ],
+      "desc": "Animated gauge, live CPU/heap meters and a color wheel driven by the knob; reports LVGL FPS."
+    },
+    {
+      "id": "touch.trace",
+      "group": "display",
+      "title": "Touch tracing",
+      "kind": "stream",
+      "needs": [
+        "lcd",
+        "touch"
+      ],
+      "desc": "Draws finger trails on screen and streams coordinates and report rate to the host."
+    },
+    {
+      "id": "audio.tone",
+      "group": "audio",
+      "title": "Speaker tones",
+      "kind": "demo",
+      "needs": [
+        "speaker"
+      ],
+      "desc": "Plays a 440 Hz tone, a 100 Hz-8 kHz log sweep and a short melody.",
+      "args": {
+        "volume": {
+          "type": "int",
+          "default": 60,
+          "min": 0,
+          "max": 100
+        }
+      }
+    },
+    {
+      "id": "mic.level",
+      "group": "audio",
+      "title": "Mic level meter",
+      "kind": "stream",
+      "needs": [
+        "mic"
+      ],
+      "desc": "Streams RMS and peak dBFS every 50 ms; the result reports the noise floor."
+    },
+    {
+      "id": "mic.spectrum",
+      "group": "audio",
+      "title": "Live spectrum",
+      "kind": "stream",
+      "needs": [
+        "mic"
+      ],
+      "desc": "512-point FFT of the mic at 16 kHz, streamed as 64 log-spaced bins."
+    },
+    {
+      "id": "audio.loopback",
+      "group": "audio",
+      "title": "Speaker-to-mic latency",
+      "kind": "bench",
+      "needs": [
+        "speaker",
+        "mic"
+      ],
+      "desc": "Plays a 100 ms chirp, then 0.5 s later a 20 ms click, and finds both in the mic recording. Times them from I2S DMA interrupts: reports the hardware round trip (DMA out to DMA in, through speaker, air and mic), how long software-written audio waits in the driver's buffer before playing, and each sound's SNR."
+    },
+    {
+      "id": "sd.rw",
+      "group": "storage",
+      "title": "microSD throughput",
+      "kind": "bench",
+      "needs": [
+        "sd"
+      ],
+      "desc": "Sequential write then read of a test file; reports MB/s.",
+      "args": {
+        "mb": {
+          "type": "int",
+          "default": 4,
+          "min": 1,
+          "max": 64
+        }
+      }
+    },
+    {
+      "id": "wifi.scan",
+      "group": "radio",
+      "title": "Wi-Fi scan",
+      "kind": "check",
+      "needs": [
+        "wifi"
+      ],
+      "desc": "Active scan; reports AP count, strongest RSSI and per-channel occupancy."
+    },
+    {
+      "id": "ble.scan",
+      "group": "radio",
+      "title": "BLE scan",
+      "kind": "check",
+      "needs": [
+        "ble"
+      ],
+      "desc": "10-second passive scan; reports unique advertisers and RSSI distribution.",
+      "args": {
+        "seconds": {
+          "type": "int",
+          "default": 10,
+          "min": 2,
+          "max": 60
+        }
+      }
+    },
+    {
+      "id": "himax.info",
+      "group": "vision",
+      "title": "AI chip identity",
+      "kind": "check",
+      "needs": [
+        "himax"
+      ],
+      "desc": "Queries the HX6538 over SPI (SSCMA): firmware version, loaded model, sensor info."
+    },
+    {
+      "id": "himax.caps",
+      "group": "vision",
+      "title": "Himax capabilities",
+      "kind": "check",
+      "needs": [
+        "himax"
+      ],
+      "desc": "Asks the HX6538 firmware what it has: models, sensors and their resolutions, algorithms, on-chip trigger actions, thresholds."
+    },
+    {
+      "id": "himax.invoke",
+      "group": "vision",
+      "title": "On-chip inference rate",
+      "kind": "bench",
+      "needs": [
+        "himax"
+      ],
+      "desc": "Runs the loaded model continuously without images; reports inferences/s and per-stage timings (preprocess, inference, postprocess) as reported by the chip.",
+      "args": {
+        "frames": {
+          "type": "int",
+          "default": 50,
+          "min": 5,
+          "max": 500
+        }
+      }
+    },
+    {
+      "id": "himax.camera",
+      "group": "vision",
+      "title": "Live camera + detections",
+      "kind": "stream",
+      "needs": [
+        "himax"
+      ],
+      "desc": "Streams JPEG frames with detection boxes to the host; reports frame rate and JPEG size."
+    },
+    {
+      "id": "wake.models",
+      "group": "identity",
+      "title": "Wake-word models",
+      "kind": "check",
+      "needs": [
+        "psram"
+      ],
+      "desc": "Loads every WakeNet model packed into the firmware and reports its wake word, detection threshold, frame size and memory footprint. Runs in QEMU too: allocation sizes are deterministic, so the memory numbers match hardware."
+    },
+    {
+      "id": "wake.word",
+      "group": "identity",
+      "title": "Wake word (live mic)",
+      "kind": "stream",
+      "needs": [
+        "mic",
+        "psram",
+        "sr_isa"
+      ],
+      "desc": "Runs Espressif WakeNet on the raw microphone. Streams detections with the delay from speech onset; reports per-frame compute time, CPU load, model memory and detections per hour (your false-accept rate if nobody says the word).",
+      "args": {
+        "word": {
+          "type": "choice",
+          "choices": [
+            "wn9_hiesp",
+            "wn10_hiesp",
+            "wn9_jarvis_tts",
+            "wn9_computer_tts",
+            "wn9_heywillow_tts"
+          ],
+          "default": "wn9_hiesp"
+        },
+        "seconds": {
+          "type": "int",
+          "default": 60,
+          "min": 5,
+          "max": 3600
+        }
+      }
+    },
+    {
+      "id": "wake.eval",
+      "group": "identity",
+      "title": "Wake word on a clip",
+      "kind": "bench",
+      "needs": [
+        "psram",
+        "sr_isa"
+      ],
+      "desc": "Runs WakeNet on the device over an audio clip uploaded by the host (16 kHz mono PCM). Reports whether and where it triggered, per-frame compute time and model memory. Use labctl.py wake-eval to score a whole corpus.",
+      "args": {
+        "word": {
+          "type": "choice",
+          "choices": [
+            "wn9_hiesp",
+            "wn10_hiesp",
+            "wn9_jarvis_tts",
+            "wn9_computer_tts",
+            "wn9_heywillow_tts"
+          ],
+          "default": "wn9_hiesp"
+        }
+      }
+    },
+    {
+      "id": "wake.custom",
+      "group": "identity",
+      "title": "Hey Rock (live mic)",
+      "kind": "stream",
+      "needs": [
+        "mic"
+      ],
+      "desc": "Custom wake word with microWakeWord (TFLite Micro) on the raw microphone. Reports detections, Invoke() time, front-end time, CPU load and tensor-arena use. 'mww_hey_jarvis' is the official ESPHome model, used to validate the runtime.",
+      "args": {
+        "word": {
+          "type": "choice",
+          "choices": [
+            "mww_hey_rock",
+            "mww_hey_jarvis"
+          ],
+          "default": "mww_hey_rock"
+        },
+        "seconds": {
+          "type": "int",
+          "default": 60,
+          "min": 5,
+          "max": 3600
+        }
+      }
+    },
+    {
+      "id": "wake.custom_eval",
+      "group": "identity",
+      "title": "Hey Rock on a clip",
+      "kind": "bench",
+      "needs": [],
+      "desc": "Runs the custom wake-word model over a clip uploaded by the host. Needs no peripherals, so it also runs in QEMU, where its decisions are what the chip would compute (timings are not). Use labctl.py wake-eval for whole corpora.",
+      "args": {
+        "word": {
+          "type": "choice",
+          "choices": [
+            "mww_hey_rock",
+            "mww_hey_jarvis"
+          ],
+          "default": "mww_hey_rock"
+        }
+      }
+    },
+    {
+      "id": "wake.record",
+      "group": "identity",
+      "title": "Record wake-word takes",
+      "kind": "stream",
+      "needs": [
+        "mic"
+      ],
+      "desc": "Records training audio through the Watcher's own microphone, read exactly as the wake-word detectors read it, and sends it to the Mac. Start it there: labctl.py record-wake (saves WAV files into training/). 'takes': the screen counts down and says when to speak, 3 s per take. 'talk': continuous recording for near-misses (anything that is not the wake word).",
+      "args": {
+        "mode": {
+          "type": "choice",
+          "choices": [
+            "takes",
+            "talk"
+          ],
+          "default": "takes"
+        },
+        "takes": {
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 60
+        },
+        "seconds": {
+          "type": "int",
+          "default": 60,
+          "min": 5,
+          "max": 600
+        },
+        "word": {
+          "type": "string",
+          "default": "Hey Rock"
+        }
+      }
+    },
+    {
+      "id": "face.enroll",
+      "group": "identity",
+      "title": "Enrol a face",
+      "kind": "bench",
+      "needs": [
+        "himax"
+      ],
+      "desc": "Switches the HX6538 to face mode (needs the sscma_face Himax firmware), collects good single-face frames, and stores the averaged 128-d MobileFaceNet embedding under a name in the lab's NVS. Name 'auto': a face that is already enrolled adds these captures to its profile, a new face becomes Person N. A given name replaces that name's profile.",
+      "args": {
+        "name": {
+          "type": "string",
+          "default": "auto"
+        },
+        "samples": {
+          "type": "int",
+          "default": 5,
+          "min": 3,
+          "max": 20
+        }
+      }
+    },
+    {
+      "id": "face.id",
+      "group": "identity",
+      "title": "Who is this?",
+      "kind": "stream",
+      "needs": [
+        "himax"
+      ],
+      "desc": "Live face recognition: SCRFD face detection + MobileFaceNet embeddings on the HX6538 NPU, cosine matching against enrolled faces on the ESP32. Shows names on the camera view; reports frame rate and similarity.",
+      "args": {
+        "threshold": {
+          "type": "int",
+          "default": 30,
+          "min": 10,
+          "max": 90
+        },
+        "seconds": {
+          "type": "int",
+          "default": 120,
+          "min": 5,
+          "max": 3600
+        }
+      }
+    },
+    {
+      "id": "face.db",
+      "group": "identity",
+      "title": "Enrolled faces",
+      "kind": "check",
+      "needs": [],
+      "desc": "Lists enrolled people and how similar their profiles are, merges profiles that are the same person, renames one (action=rename from=\"Person 1\" to=Name), or forgets them all.",
+      "args": {
+        "action": {
+          "type": "choice",
+          "choices": [
+            "list",
+            "merge",
+            "forget_all",
+            "rename"
+          ],
+          "default": "list"
+        },
+        "from": {
+          "type": "string",
+          "default": ""
+        },
+        "to": {
+          "type": "string",
+          "default": ""
+        }
+      }
+    },
+    {
+      "id": "toy.eyes",
+      "group": "toybox",
+      "title": "Watcher eyes",
+      "kind": "stream",
+      "needs": [
+        "himax",
+        "lcd"
+      ],
+      "desc": "Two big eyes that follow the person the HX6538 camera detects, blink, and wander when nobody is there. Tap to poke. Boxes only (no images), so the NPU runs flat out."
+    },
+    {
+      "id": "toy.theremin",
+      "group": "toybox",
+      "title": "Theremin",
+      "kind": "stream",
+      "needs": [
+        "speaker",
+        "touch",
+        "lcd"
+      ],
+      "desc": "Touch to play: angle around the screen sets the pitch (two octaves), distance from the centre sets the volume. Knob changes the waveform. Synthesised in 5 ms blocks on the low-latency audio path."
+    },
+    {
+      "id": "toy.particles",
+      "group": "toybox",
+      "title": "Particle storm",
+      "kind": "demo",
+      "needs": [
+        "lcd"
+      ],
+      "desc": "Balls bouncing inside the round screen. Turn the knob for 10 more or fewer, touch to pull them toward your finger. Reports the most balls that still ran at 55+ fps."
+    },
+    {
+      "id": "toy.touch",
+      "group": "toybox",
+      "title": "Touch inspector",
+      "kind": "demo",
+      "needs": [
+        "lcd",
+        "touch"
+      ],
+      "desc": "Crosshairs on every finger the touch controller reports, with a ring that grows with its strength (0-255) and its x, y. Coloured when strong enough for the ghost filter to count it (over 20), grey when weaker. Shows the filter's state, the weak reports it ignored, and the most fingers seen at once (multi-touch). Press the dial to finish."
+    },
+    {
+      "id": "toy.plasma",
+      "group": "toybox",
+      "title": "Plasma: 1 vs 2 cores",
+      "kind": "demo",
+      "needs": [
+        "lcd"
+      ],
+      "desc": "A full-screen plasma effect computed per pixel and pushed straight to the panel: 5 s on one core, then 5 s on both. Reports fps for each and the dual-core speed-up. Press to stop."
+    },
+    {
+      "id": "toy.stress",
+      "group": "toybox",
+      "title": "Burn-in",
+      "kind": "stream",
+      "needs": [
+        "lcd",
+        "wifi"
+      ],
+      "args": {
+        "seconds": {
+          "type": "int",
+          "default": 60,
+          "min": 10,
+          "max": 600
+        }
+      },
+      "desc": "Everything at once: both CPU cores, repeated Wi-Fi scans, the HX6538 NPU, the speaker and mic, and an LED cycle. Shows chip temperature and throughput live; reports the temperature rise and any dropped audio."
+    },
+    {
+      "id": "toy.doom",
+      "group": "toybox",
+      "title": "DOOM",
+      "kind": "demo",
+      "needs": [
+        "lcd",
+        "touch",
+        "knob"
+      ],
+      "desc": "The original DOOM engine (doomgeneric, GPL-2.0) playing the shareware episode. Knob: turn. Press: fire. Left stick on screen: move and strafe. USE button: open doors. Hold the knob 5 s or tap the X to quit."
+    },
+    {
+      "id": "toy.rps",
+      "group": "toybox",
+      "title": "Rock Paper Scissors",
+      "kind": "demo",
+      "needs": [
+        "himax",
+        "lcd",
+        "speaker"
+      ],
+      "desc": "Play against the Watcher: it counts \"rock, paper, scissors, shoot!\" with beeps and picks a hand at random; the HX6538's gesture model (model 3) reads yours in the half second around \"shoot\". One round per run: press or tap for the next. First to 3 wins the match. The chip goes back to person detection afterwards."
+    },
+    {
+      "id": "toy.pong",
+      "group": "toybox",
+      "title": "Body Pong",
+      "kind": "stream",
+      "needs": [
+        "himax",
+        "lcd"
+      ],
+      "desc": "Pong against a simple AI. Step left and right in front of the camera to move your paddle (it follows you like a mirror); the HX6538 runs its person model (model 4), boxes only. Turn the knob or drag on the screen to steer by hand. The ball speeds up on every hit. Press to stop."
+    },
+    {
+      "id": "toy.mirror",
+      "group": "toybox",
+      "title": "FX mirror",
+      "kind": "stream",
+      "needs": [
+        "himax",
+        "lcd"
+      ],
+      "args": {
+        "sensor": {
+          "type": "int",
+          "default": 1,
+          "min": 0,
+          "max": 3
+        },
+        "fx": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 6
+        },
+        "disc": {
+          "type": "int",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        },
+        "direct": {
+          "type": "int",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        },
+        "decoder": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 2
+        },
+        "vts": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 8191
+        }
+      },
+      "desc": "Raw camera frames (no model) shown as a mirror, with live effects computed on the ESP32: thermal, edges, pixels, pop art, trails and motion only. Turn the knob or tap the effect name to switch. Sensor 1 = 416, 2 = 480 px square; 0 also gave 480 with the face firmware (2026-11-20). disc=0 runs effects over whole rows, direct=0 has LVGL draw the frame (A/B switches; the defaults skip the hidden corners and send frames straight to the panel). decoder=1/2 decodes with Espressif's esp_new_jpeg (whole frame / 16-row blocks) instead of Seeed's decoder; needs a LAB_NEW_JPEG=1 build. vts sets the camera sensor's frame length in lines for the run (0 = 1350, about 21.5 fps; 1968 = the Himax firmware's own 14.7 fps); it's put back afterwards, and the result reads back the sensor's timing and exposure registers. Reports camera and screen frame rates."
+    },
+    {
+      "id": "toy.visitors",
+      "group": "toybox",
+      "title": "Visitor log",
+      "kind": "stream",
+      "needs": [
+        "himax",
+        "lcd"
+      ],
+      "desc": "Leaves the person model (model 4) watching and logs every person who arrives or leaves, once they have stayed or been gone for a second, with a snapshot of each arrival (last 12 kept). Turn the knob to pick a visit, press or tap it to see the snapshot large."
+    }
+  ]
+}

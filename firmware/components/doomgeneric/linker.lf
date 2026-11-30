@@ -1,0 +1,7 @@
+# DOOM's static arrays (visplanes, openings, drawsegs, ...) are a few hundred KB: put the component's
+# zero-initialised data (.bss) in PSRAM instead of internal RAM (CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY).
+[mapping:doomgeneric]
+archive: libdoomgeneric.a
+entries:
+    if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)

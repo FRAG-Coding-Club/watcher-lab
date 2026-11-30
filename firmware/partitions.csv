@@ -1,0 +1,15 @@
+# Watcher Lab partition table.
+# nvsfactory MUST stay at 0x9000: it holds the device EUI and SenseCraft credentials.
+# The lab never opens it. The lab's own NVS sits far away from the stock firmware's NVS.
+# Name,      Type, SubType, Offset,   Size
+nvsfactory,  data, nvs,     0x9000,   0x32000
+factory,     app,  factory, 0x110000, 6M
+labdata,     data, 0x40,    ,         2M
+nvs,         data, nvs,     ,         512K
+# esp-sr wake-word models, packed and flashed by the esp-sr build step (srmodels.bin)
+model,       data, spiffs,  ,         4M
+# DOOM shareware WAD for toy.doom, raw (written by tools/lab.sh flash PORT --doom). Pinned at 16 MB, not
+# packed after "model" (which ends at 0xD90000): the WAD (4.0 MB) doesn't fit below 16 MB, and a partition
+# straddling 16 MB would be half-erased by `lab.sh flash --clean`. Only the esptool stub can write it (the ROM
+# loader wraps at 16 MB). Everything above stays where it was; 0xD90000..0x1000000 is unused.
+doomwad,     data, 0x41,    0x1000000, 4608K
