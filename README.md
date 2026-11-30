@@ -160,6 +160,6 @@ Run one at a time, since they share the port. Reports can include nearby Wi-Fi n
 
 ## Licences
 
-This project's own code doesn't have a licence yet. Third-party parts keep their own: the DOOM engine is GPL-2.0, for example. See [`THIRD_PARTY.md`](THIRD_PARTY.md), which also covers what to check before sharing compiled firmware.
+Watcher Lab's own code is under the [GNU General Public License, version 3](LICENSE) (GPL-3.0). Third-party parts, such as the DOOM engine, keep their own licences. [`THIRD_PARTY.md`](THIRD_PARTY.md) lists them, and explains what to sort out **before sharing compiled firmware**: some parts may not be compatible with the GPL.
 
 This is an independent project, not made or endorsed by Seeed Studio.

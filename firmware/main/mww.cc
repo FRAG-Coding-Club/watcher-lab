@@ -1,3 +1,6 @@
+// Ported from ESPHome's micro_wake_word component (https://github.com/esphome/esphome),
+// Copyright (c) 2019 ESPHome, GPL-3.0. Modified for Watcher Lab, November 2026. See LICENSE and THIRD_PARTY.md.
+//
 // microWakeWord runtime. Feature generation, int8 quantisation, streaming stride handling and the
 // sliding-window decision follow ESPHome's micro_wake_word.cpp / streaming_model.cpp exactly.
 #include "mww.h"
