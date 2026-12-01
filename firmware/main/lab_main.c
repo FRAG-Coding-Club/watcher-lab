@@ -1,6 +1,9 @@
 // Watcher Lab firmware entry point.
+#include <stdlib.h>
 #include <string.h>
+#include "cJSON.h"
 #include "esp_attr.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -25,8 +28,19 @@ static void console_task(void *arg)
     }
 }
 
+// cJSON makes one small allocation per value, and malloc() puts anything under 1 KB in internal RAM
+// (CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL). One "list" reply (the whole catalog, copied) during home sensing left
+// 7.5-11 KB of internal RAM free, and 12 in a row left about 30 bytes (2026-12-01). So cJSON goes to PSRAM, or
+// internal RAM if PSRAM is full or absent. free() handles both.
+static void *json_malloc(size_t n)
+{
+    return heap_caps_malloc_prefer(n, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_DEFAULT);
+}
+
 void app_main(void)
 {
+    cJSON_Hooks hooks = {.malloc_fn = json_malloc, .free_fn = free};
+    cJSON_InitHooks(&hooks);  // before anything uses cJSON: the registry loads the catalog next
     lab_proto_init();
     lab_registry_init();
     lab_bench_boot_check();

@@ -70,6 +70,10 @@ def markdown_report(hello: dict, results: list) -> str:
     return "\n".join(lines) + "\n"
 
 
+# A suite must not enrol whoever happens to be in front of the camera (it did once, 2026-12-01).
+SAVES_FACES = {"face.enroll"}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--to", required=True, help="serial port, 'qemu', 'sim', or tcp://host:port")
@@ -131,6 +135,9 @@ def main():
             if only and t["id"] not in only and t["group"] not in only:
                 continue
             if t["kind"] in ("stream", "demo") and not a.include_streams:
+                continue
+            if t["id"] in SAVES_FACES and t["id"] not in only:
+                print(f"{t['id']:<16} not run: it saves the face of whoever is in view. Name it in --only to run it.")
                 continue
             if not t["available"]:
                 results.append({"test": t["id"], "status": "skip", "platform": hello["platform"],

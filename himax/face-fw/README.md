@@ -62,6 +62,16 @@ It runs from the repo root (`watcher-lab/`); `--probe` does every step except wr
 - MobileFaceNet (0x510000 to 0x60F010) runs over the start of model 2 (pet, 0x600000). The chip now lists slot 2 at 0x510000, with its stale "Pet Detection" name.
 - Gesture (3, 0x800000) and Person (4, 0xA00000) are intact. The lab's toys now use model 4.
 
+## Second Watcher (flashed 2026-12-01)
+
+A second Watcher, shipped with ESP32 factory firmware 1.1.5 and Himax firmware 2024.08.16, got the same image and models.
+
+- **Before:** `--probe` gave the same result as on the first Watcher: bootloaders 2.12 and 2.03, "slot_header invalid", and an image slot at 0x100000. `himax.caps` listed the same four model addresses.
+- **Flash:** about 1 min 25 s from the bootloader key to the reboot into the new firmware. It then booted "SSCMA Face Recognition Edition" from 0x100000, and the bootloader versions hadn't changed. `nvsfactory` on the ESP32 still matched its backup.
+- **After:** the chip reports firmware 2026.11.16. `himax.camera` got 14.5 fps from the chip, and home sensing detected faces at 12.3 fps. `face.enroll` works too (5 captures). Home sensing then matched that profile (51 results in 73 s). How accurate that is hasn't been measured. That profile has since been deleted, so nobody is enrolled.
+- **`himax.invoke` failed at first** with "AT+INVOKE failed". It runs whichever model is selected, and this chip still had model 1 selected (it was person, and is now SCRFD, which needs face mode). `himax.camera` selects model 4 itself. After it ran, `himax.invoke` passed at 14.7 inferences/s. `himax.invoke` itself hasn't been changed.
+- **USB:** the Watcher dropped out while it was on a USB hub, during its ESP32 backup. For this flash it was plugged straight into the Mac.
+
 ## Risks
 
 - **Bootloader:** written before the flash, this risk turned out smaller. The second-stage bootloader burned the image into its slot at 0x100000, not at offset 0, and both bootloaders still print the same versions (1st 2.12, 2nd 2.03). An interrupted write should leave the X-Modem menu reachable, because it runs before the app. A crashing *app* stays recoverable for the same reason.

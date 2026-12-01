@@ -301,6 +301,7 @@ $('runAllBtn').onclick = async () => {
   $('runAllBtn').disabled = true;
   for (const t of state.tests) {
     if (!t.available || t.kind === 'stream' || t.kind === 'demo') continue;
+    if (t.id === 'face.enroll') continue;  // it saves the face of whoever is in view: run it on its own
     select(t);
     await runTest(t, {});
   }

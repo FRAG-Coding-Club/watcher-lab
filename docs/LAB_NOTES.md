@@ -214,6 +214,22 @@ It starts 3 s after home appears and only when no test has run for 8 s, so brows
 
 `home.sense` (System) reports what it did since boot. Measured on the Watcher (2026-11-21): face results at 14.2–14.5 fps, Hey Rock Invoke 2.5–2.6 ms on average (9 ms at most), no dropped mic blocks, internal RAM never below 59 KB free. Afterwards himax.camera (14.5 fps from the chip), wake.custom and himax.info ran normally. **Not checked yet:** that a face in front of it is detected and greeted (no face was in view in these runs), a real "Hey Rock", and knob/touch feel on home while it runs. The effects were checked in the emulator, which can fake the events: `__emu.ccall('emu_sense', null, ['number','number','string'], [1, 1, 'Alex'])` (kind 0 state, 1 face, 2 wake).
 
+**Dropped mic audio and low internal RAM (2026-12-01, fixed and tested on the second Watcher).** A reading there of 31 dropped blocks and 10 KB of free internal RAM turned out to be two separate problems. Each run below started with a restart, then 66 s of sensing with nothing sent from the host. `dropped_mic_blocks` counts I2S DMA overflows. Each DMA buffer holds 7.5 ms of audio, not the 20 ms the code reads at a time. "Lowest free RAM" is sampled every 500 ms and at a few other points, so short dips can be missed.
+
+| Run | Dropped blocks | Invoke max | Lowest free internal RAM |
+|---|---|---|---|
+| Before, nobody in view (1 run) | 0 | 3.8 ms | 60 KB |
+| Before, face in view (4 runs) | 16, 31, 66, 67 | 34–35 ms | 46–48 KB |
+| Fix 1, face in view (5 runs) | **0 in all 5** | 5.8–5.9 ms | 46–50 KB |
+| Both fixes, face in view (3 runs) | **0 in all 3** | 5.9 ms | **108 KB** |
+
+1. **Mic drops with a face in view.** The Hey Rock task had priority 3 and was pinned to core 1. LVGL (4), `sscma_client_process` (5) and `lab_console` (6) aren't pinned, so they could hold it up for longer than the 30 ms mic ring. Its priority is now 7 (`WAKE_PRIO` in `lab_sense.c`). That fixed the drops, but it doesn't show which task caused them. Face results stayed at about 11–13 a second with faces in view.
+2. **Internal RAM used up by `list`.** cJSON makes one small allocation per value, and `malloc()` puts anything under 1 KB in internal RAM. A `list` reply copies the whole catalog. With fix 1 only, one `list` during sensing left 7.5 KB free, and 12 left about 30 bytes (7.5 and 0.03 KB; it didn't crash). `catalog-check` and `suite` both send `list`, and the 16.9 and 10 KB readings came after runs of those, so `list` is the likely cause. cJSON now uses PSRAM first (`json_malloc` in `lab_main.c`). With both fixes, the lowest readings were 108.5 KB with one `list` and 104 KB with 12.
+
+Before sensing starts, free internal RAM went from 110 KB (largest block 56 KB) before either fix to 162 KB (120 KB) with both. After the fixes, the automatic suite gave 25 passes and 3 skips. CPU, memory, display, audio and NVS results were about the same. With JSON in PSRAM, `himax.camera` still got 14.5 fps from the chip. The QEMU build compiles. Not tested: a spoken "Hey Rock" with a face in view, or either fix on the first Watcher.
+
+**The suite could enrol a face.** `labctl.py suite` ran `face.enroll`, which saves the face of whoever is in view. It now skips that test unless `--only face.enroll` names it. The dashboard's **Run all** button would have run it too, and now always skips it. On the Watcher, opening the group never ran it. The saved profile was deleted the same day (`face.db action=forget_all`; it was the only one). Before that, it gave a first recognition check on this unit: in a later `home.sense` reading (73 s of sensing), 51 of 710 results with a face matched it. Embeddings only come every third frame or so. No mic blocks were dropped, and the lowest free internal RAM was 95 KB.
+
 ## Battery bench (2026-11-21)
 
 `power.bench` (I/O) measures how long the battery lasts under the home-sensing load and which voltage goes with how much runtime is left:

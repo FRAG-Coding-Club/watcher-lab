@@ -30,6 +30,11 @@ static const char *TAG = "lab_sense";
 #define SENSE_WAKE_GAP_US (2 * 1000000LL)     // one "Hey Rock" per utterance
 #define SENSE_FACE_THRESHOLD 0.30f            // cosine, face.id's default
 #define FACE_STACK 6144  // 2.9 KB left unused (home.sense, 2026-11-21)
+// Above every task that can hold core 1 for longer than the 30 ms mic ring: LVGL (4), sscma_client_process (5,
+// parses each camera reply) and lab_console (6, builds host replies). None of them is pinned. At priority 3, with
+// a face in view, Invoke took up to 35 ms and 16-67 mic blocks were dropped in 66 s; with nobody in view it was
+// 3.8 ms and 0 (2026-12-01). It runs about 3 ms at a time, then blocks on the mic.
+#define WAKE_PRIO 7
 #define WAKE_STACK 6144  // 10 KB left 7.4 KB unused (home.sense, 2026-11-21)
 
 typedef enum { OWNER_NONE, OWNER_HOME, OWNER_LOAD } owner_t;
@@ -208,7 +213,7 @@ static bool start_locked(owner_t owner)
                 xTaskCreatePinnedToCore(face_task, "lab_sense_face", FACE_STACK, NULL, 2, NULL, 0) == pdPASS;
     s_tasks += s_face_on;
     s_wake_on = !s_wake_broken &&
-                xTaskCreatePinnedToCore(wake_task, "lab_sense_wake", WAKE_STACK, NULL, 3, NULL, 1) == pdPASS;
+                xTaskCreatePinnedToCore(wake_task, "lab_sense_wake", WAKE_STACK, NULL, WAKE_PRIO, NULL, 1) == pdPASS;
     s_tasks += s_wake_on;
     if (!s_tasks) return false;
     s_owner = owner;
